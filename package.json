@@ -1,5 +1,6 @@
 {
   "name": "shudu-paper",
+  "license": "SEE LICENSE IN LICENSE",
   "version": "1.0.0",
   "description": "四宫格数独试卷生成与在线答题系统",
   "main": "src/index.ts",
