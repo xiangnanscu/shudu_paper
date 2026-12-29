@@ -29,9 +29,9 @@
           </div>
           <div class="tutorial-analogy-box">
             <strong>生动比喻：</strong><br />
-            想象 4 个小伙伴（1、2、3、4）一起玩聚会游戏。
-            这个空格子看看自己的<b>同行</b>、<b>同列</b>和<b>同一个 2x2 城堡</b>，发现已经住下了 1、2、3。
-            既然大家不能重复，那这个空格子里除了 4，谁也住不进去了！这就是【唯余】。
+            想象 {{ gridSize }} 个小伙伴（{{ digits.join("、") }}）一起玩聚会游戏。
+            这个空格子看看自己的<b>同行</b>、<b>同列</b>和<b>同一个 {{ getBoxShapeName(gridSize) }} 城堡</b>，发现已经住下了 {{ digits.slice(0, -1).join("、") }}。
+            既然大家不能重复，那这个空格子里除了 {{ gridSize }}，谁也住不进去了！这就是【唯余】。
           </div>
         </div>
 
@@ -58,9 +58,17 @@
 </template>
 
 <script setup lang="ts">
-defineProps<{
+import { computed } from "vue";
+import type { GridSize } from "../../types/sudoku";
+import { digitsOf } from "../../core/grid";
+import { getBoxShapeName } from "../../core/training";
+
+const props = defineProps<{
   isOpen: boolean;
+  gridSize: GridSize;
 }>();
+
+const digits = computed(() => digitsOf(props.gridSize));
 
 const emit = defineEmits<{
   (e: "close"): void;

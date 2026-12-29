@@ -1,5 +1,5 @@
 import { ref, computed, watch } from "vue";
-import type { SymbolType } from "../types/sudoku";
+import type { GridSize, SymbolType } from "../types/sudoku";
 import type {
   TrainingMode,
   TrainingQuestion,
@@ -36,9 +36,13 @@ function saveStats(stats: TrainingStats) {
   }
 }
 
-export function useTraining(initialSymbolType: SymbolType = "numbers") {
+export function useTraining(
+  initialSymbolType: SymbolType = "numbers",
+  initialGridSize: GridSize = 4
+) {
   const mode = ref<TrainingMode>("naked");
   const symbolType = ref<SymbolType>(initialSymbolType);
+  const gridSize = ref<GridSize>(initialGridSize);
   const currentQuestion = ref<TrainingQuestion | null>(null);
 
   // 提示等级: 0 (无提示), 1 (文字点拨), 2 (激光/十字雷达全开), 3 (真相揭晓)
@@ -70,7 +74,11 @@ export function useTraining(initialSymbolType: SymbolType = "numbers") {
     isWrongShake.value = false;
     isSuccessPop.value = false;
 
-    currentQuestion.value = generateTrainingQuestion(mode.value, symbolType.value);
+    currentQuestion.value = generateTrainingQuestion(
+      mode.value,
+      symbolType.value,
+      gridSize.value
+    );
   }
 
   // 逐步点拨提示
@@ -134,6 +142,13 @@ export function useTraining(initialSymbolType: SymbolType = "numbers") {
     nextQuestion();
   }
 
+  // 切换宫格规格（四宫格 / 六宫格）
+  function switchGridSize(newSize: GridSize) {
+    if (gridSize.value === newSize) return;
+    gridSize.value = newSize;
+    nextQuestion();
+  }
+
   // 切换符号集
   function switchSymbolType(newSymbolType: SymbolType) {
     symbolType.value = newSymbolType;
@@ -141,9 +156,9 @@ export function useTraining(initialSymbolType: SymbolType = "numbers") {
       // 重新生成当前题目的分级引导文案
       const q = currentQuestion.value;
       if (q.technique === "naked_single") {
-        currentQuestion.value = generateTrainingQuestion("naked", symbolType.value);
+        currentQuestion.value = generateTrainingQuestion("naked", symbolType.value, gridSize.value);
       } else {
-        currentQuestion.value = generateTrainingQuestion("hidden", symbolType.value);
+        currentQuestion.value = generateTrainingQuestion("hidden", symbolType.value, gridSize.value);
       }
     }
   }
@@ -151,6 +166,7 @@ export function useTraining(initialSymbolType: SymbolType = "numbers") {
   return {
     mode,
     symbolType,
+    gridSize,
     currentQuestion,
     hintLevel,
     userSelectedVal,
@@ -166,6 +182,7 @@ export function useTraining(initialSymbolType: SymbolType = "numbers") {
     resetHint,
     submitAnswer,
     switchMode,
+    switchGridSize,
     switchSymbolType,
   };
 }

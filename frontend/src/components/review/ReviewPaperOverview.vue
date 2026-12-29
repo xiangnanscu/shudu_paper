@@ -60,7 +60,10 @@
     </div>
 
     <!-- 试卷题目网格 -->
-    <div class="review-puzzles-grid">
+    <div
+      class="review-puzzles-grid"
+      :class="`grid-${gridSize}`"
+    >
       <div
         v-for="puzzle in displayedPuzzles"
         :key="puzzle.id"
@@ -69,8 +72,8 @@
       >
         <SudokuCard
           :puzzle="puzzle"
-          board-size="190px"
-          cell-font-size="24px"
+          :board-size="gridSize === 6 ? '264px' : '190px'"
+          :cell-font-size="gridSize === 6 ? '22px' : '24px'"
           :symbol-map="symbolMap"
           exam-status="submitted"
           :user-answers="userAnswers"
@@ -121,6 +124,7 @@ import type { SudokuPuzzle } from "../../types/sudoku";
 import type { UserAnswers, AnswerStep, ExamResult } from "../../types/exam";
 import type { ExamRecordDetail } from "../../types/record";
 import type { PaperConfig } from "../../types/config";
+import { getGridSpec, gridSizeOf } from "../../core/grid";
 import PaperHeader from "../paper/PaperHeader.vue";
 import SudokuCard from "../paper/SudokuCard.vue";
 
@@ -150,6 +154,8 @@ const emit = defineEmits<{
   (e: "print"): void;
 }>();
 
+const gridSize = computed(() => gridSizeOf(props.puzzles[0]));
+
 const showStepBadge = ref(true);
 const filterType = ref<"all" | "wrong">("all");
 
@@ -161,11 +167,12 @@ const resolvedPaperConfig = computed<PaperConfig>(() => {
   if (props.paperConfig) return props.paperConfig;
   const r = props.record;
   return {
+    gridSize: gridSize.value,
     pagesCount: 1,
-    rowsPerPage: (r?.rows_per_page ?? r?.rowsPerPage ?? 2) as 2 | 3,
+    rowsPerPage: r?.rows_per_page ?? r?.rowsPerPage ?? 2,
     difficulty: (r?.difficulty ?? "medium") as any,
     symbolType: (r?.symbol_type ?? r?.symbolType ?? "numbers") as any,
-    paperTitle: "四宫格数独思维训练",
+    paperTitle: `${getGridSpec(gridSize.value).name}数独思维训练`,
     paperSubtitle: "培养专注力 · 建立数感 · 锻炼逻辑推理",
     studentName: r?.student_name ?? r?.studentName ?? "",
     studentClass: r?.student_class ?? r?.studentClass ?? "",
@@ -198,7 +205,7 @@ const overviewExamResult = computed<ExamResult | null>(() => {
     studentName: r.student_name ?? r.studentName ?? "",
     studentClass: r.student_class ?? r.studentClass ?? "",
     pagesCount: 1,
-    rowsPerPage: (r.rows_per_page ?? r.rowsPerPage ?? 2) as 2 | 3,
+    rowsPerPage: r.rows_per_page ?? r.rowsPerPage ?? 2,
     createdAt: r.created_at ?? r.createdAt ?? "",
   };
 });
@@ -222,8 +229,8 @@ const finalStepMap = computed<Record<string, number>>(() => {
 
 // 判断单道题是否存在错误或漏填
 function isPuzzleWrong(puzzle: SudokuPuzzle): boolean {
-  for (let r = 0; r < 4; r++) {
-    for (let c = 0; c < 4; c++) {
+  for (let r = 0; r < puzzle.puzzle.length; r++) {
+    for (let c = 0; c < puzzle.puzzle.length; c++) {
       if (puzzle.puzzle[r][c] === 0) {
         const key = `${puzzle.id}_${r}_${c}`;
         const uVal = props.userAnswers[key];

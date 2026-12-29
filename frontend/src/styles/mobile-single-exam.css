@@ -107,7 +107,7 @@
   border: 1px solid #fecaca;
 }
 
-/* 4x4 数独盘面主卡片 */
+/* 数独盘面主卡片 */
 .mobile-board-card {
   width: 100%;
   background: #ffffff;
@@ -123,13 +123,13 @@
   position: relative;
 }
 
-/* 4x4 大号盘面 */
+/* 大号盘面 */
 .mobile-sudoku-board {
   width: min(340px, 86vw);
   height: min(340px, 86vw);
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  grid-template-rows: repeat(4, 1fr);
+  grid-template-columns: repeat(var(--grid-n, 4), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--grid-n, 4), minmax(0, 1fr));
   border: 2.5px solid #1e293b;
   border-radius: 14px;
   overflow: hidden;
@@ -138,6 +138,10 @@
   user-select: none;
   box-sizing: border-box;
   position: relative;
+}
+
+.mobile-sudoku-board.grid-6 .mobile-sudoku-cell {
+  font-size: 26px;
 }
 
 /* 盘面单元格 */
@@ -156,7 +160,7 @@
   box-sizing: border-box;
 }
 
-/* 2x2 宫分界粗线 */
+/* 宫分界粗线 */
 .mobile-sudoku-cell.col-border {
   border-right: 2.5px solid #1e293b;
 }
@@ -260,9 +264,13 @@
 .mobile-keypad {
   width: 100%;
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(var(--key-count, 5), minmax(0, 1fr));
   gap: 8px;
   box-sizing: border-box;
+}
+
+.mobile-keypad.grid-6 {
+  gap: 6px;
 }
 
 .mobile-keypad-btn {

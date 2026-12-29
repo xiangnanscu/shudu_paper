@@ -32,18 +32,19 @@
 
       <!-- 盘面与操作区 -->
       <div class="single-redo-body">
-        <!-- 4x4 交互大盘面 -->
+        <!-- 交互大盘面 -->
         <div
           class="single-redo-board"
-          :class="{ shake: isShaking }"
+          :class="[`grid-${size}`, { shake: isShaking }]"
+          :style="{ '--grid-n': size }"
         >
-          <template v-for="r in 4" :key="`row-${r}`">
-            <template v-for="c in 4" :key="`col-${c}`">
+          <template v-for="r in size" :key="`row-${r}`">
+            <template v-for="c in size" :key="`col-${c}`">
               <div
                 class="single-redo-cell"
                 :class="[
-                  c === 2 ? 'col-border' : '',
-                  r === 2 ? 'row-border' : '',
+                  isBoxRight(c - 1, size) ? 'col-border' : '',
+                  isBoxBottom(r - 1, size) ? 'row-border' : '',
                   isClue(r - 1, c - 1) ? 'clue-cell' : 'empty-cell',
                   isSelected(r - 1, c - 1) ? 'is-selected' : '',
                   checkedState[`${r - 1}_${c - 1}`] === 'wrong' ? 'is-wrong' : '',
@@ -83,9 +84,12 @@
         </div>
 
         <!-- 底部大号触控虚拟键盘 -->
-        <div class="single-redo-keypad">
+        <div
+          class="single-redo-keypad"
+          :style="{ '--key-count': size + 1 }"
+        >
           <button
-            v-for="num in 4"
+            v-for="num in size"
             :key="num"
             type="button"
             class="single-redo-key-btn"
@@ -161,6 +165,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onBeforeUnmount } from "vue";
 import type { SudokuPuzzle } from "../../types/sudoku";
+import { getGridSpec, gridSizeOf, isBoxBottom, isBoxRight, keyToDigit } from "../../core/grid";
 import { formatTime } from "../../composables/useExamTimer";
 
 const props = defineProps<{
@@ -180,6 +185,8 @@ const emit = defineEmits<{
     }
   ): void;
 }>();
+
+const size = computed(() => gridSizeOf(props.puzzle));
 
 // 内部状态
 const selectedCell = ref<{ r: number; c: number } | null>(null);
@@ -248,7 +255,8 @@ const feedbackText = computed(() => {
     ).length;
     return `发现 ${wrongCount} 处填错啦，可以点击【仅清错格】再试一次哦！`;
   }
-  return "点击空格选择数字填入，每行、每列及每个2x2小宫填入1-4不重复。";
+  const { boxRows, boxCols } = getGridSpec(size.value);
+  return `点击空格选择数字填入，每行、每列及每个${boxRows}x${boxCols}小宫填入1-${size.value}不重复。`;
 });
 
 // 重置并初始化题目作答
@@ -278,8 +286,8 @@ function initPuzzle() {
 // 自动定位首个空格
 function focusFirstEmptyCell() {
   if (!props.puzzle) return;
-  for (let r = 0; r < 4; r++) {
-    for (let c = 0; c < 4; c++) {
+  for (let r = 0; r < size.value; r++) {
+    for (let c = 0; c < size.value; c++) {
       if (props.puzzle.puzzle[r][c] === 0) {
         selectedCell.value = { r, c };
         return;
@@ -293,8 +301,8 @@ function focusFirstEmptyCell() {
 function focusNextEmptyCell(currR: number, currC: number) {
   if (!props.puzzle) return;
   let started = false;
-  for (let r = 0; r < 4; r++) {
-    for (let c = 0; c < 4; c++) {
+  for (let r = 0; r < size.value; r++) {
+    for (let c = 0; c < size.value; c++) {
       if (!started) {
         if (r === currR && c === currC) {
           started = true;
@@ -362,8 +370,8 @@ function clearErrors() {
 // 检查是否所有空格均已填写
 function checkAllHolesFilled() {
   if (!props.puzzle) return;
-  for (let r = 0; r < 4; r++) {
-    for (let c = 0; c < 4; c++) {
+  for (let r = 0; r < size.value; r++) {
+    for (let c = 0; c < size.value; c++) {
       if (props.puzzle.puzzle[r][c] === 0) {
         if (!answers.value[`${r}_${c}`]) {
           return; // 仍有空格未填
@@ -383,8 +391,8 @@ function checkAnswers(isManual = true) {
   let hasWrong = false;
   const nextChecked: Record<string, "correct" | "wrong"> = {};
 
-  for (let r = 0; r < 4; r++) {
-    for (let c = 0; c < 4; c++) {
+  for (let r = 0; r < size.value; r++) {
+    for (let c = 0; c < size.value; c++) {
       if (props.puzzle.puzzle[r][c] === 0) {
         const key = `${r}_${c}`;
         const uVal = answers.value[key];
@@ -462,21 +470,12 @@ function handleKeyDown(e: KeyboardEvent) {
     return;
   }
 
-  // 数字 1-4
-  if (["1", "2", "3", "4"].includes(e.key)) {
+  // 数字键或对应字母键
+  const digit = keyToDigit(e.key, size.value);
+  if (digit) {
     e.stopPropagation();
     e.preventDefault();
-    fillValue(Number(e.key));
-    return;
-  }
-
-  // 字母 A-D / a-d
-  const keyUpper = e.key.toUpperCase();
-  if (["A", "B", "C", "D"].includes(keyUpper)) {
-    e.stopPropagation();
-    e.preventDefault();
-    const map: Record<string, number> = { A: 1, B: 2, C: 3, D: 4 };
-    fillValue(map[keyUpper]);
+    fillValue(digit);
     return;
   }
 
@@ -503,9 +502,10 @@ function handleKeyDown(e: KeyboardEvent) {
     };
 
     const [dr, dc] = delta[e.key];
-    for (let step = 1; step <= 4; step++) {
-      const nr = (r + dr * step + 4) % 4;
-      const nc = (c + dc * step + 4) % 4;
+    const n = size.value;
+    for (let step = 1; step <= n; step++) {
+      const nr = (r + dr * step + n) % n;
+      const nc = (c + dc * step + n) % n;
       if (props.puzzle.puzzle[nr][nc] === 0) {
         selectedCell.value = { r: nr, c: nc };
         break;

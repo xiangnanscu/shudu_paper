@@ -1,7 +1,8 @@
 import { ref, computed } from "vue";
 import type { SudokuPuzzle } from "../types/sudoku";
 import type { PaperConfig } from "../types/config";
-import { Sudoku4x4Engine } from "../core/engine";
+import { SudokuEngine } from "../core/engine";
+import { getBoardMetrics, getGridSpec, gridSizeOf } from "../core/grid";
 import { resolveTierForPuzzle } from "../core/difficulty";
 import { SYMBOL_SETS } from "../core/symbols";
 
@@ -15,35 +16,11 @@ export function useSudoku(config: PaperConfig) {
   );
 
   // 每页尺寸与字号自适应
-  const boardSize = computed(() => {
-    switch (config.rowsPerPage) {
-      case 2:
-        return "198px";
-      case 3:
-        return "172px";
-      case 4:
-        return "140px";
-      case 5:
-        return "110px";
-      default:
-        return "140px";
-    }
-  });
-
-  const cellFontSize = computed(() => {
-    switch (config.rowsPerPage) {
-      case 2:
-        return "28px";
-      case 3:
-        return "24px";
-      case 4:
-        return "20px";
-      case 5:
-        return "16px";
-      default:
-        return "20px";
-    }
-  });
+  const boardMetrics = computed(() =>
+    getBoardMetrics(config.gridSize, config.rowsPerPage)
+  );
+  const boardSize = computed(() => boardMetrics.value.boardSize);
+  const cellFontSize = computed(() => boardMetrics.value.cellFontSize);
 
   // 当前符号映射字典
   const currentSymbolMap = computed(() => {
@@ -54,11 +31,9 @@ export function useSudoku(config: PaperConfig) {
   const totalHoles = computed(() => {
     let count = 0;
     for (const p of flatPuzzles.value) {
-      for (let r = 0; r < 4; r++) {
-        for (let c = 0; c < 4; c++) {
-          if (p.puzzle[r][c] === 0) {
-            count++;
-          }
+      for (const row of p.puzzle) {
+        for (const val of row) {
+          if (val === 0) count++;
         }
       }
     }
@@ -68,7 +43,8 @@ export function useSudoku(config: PaperConfig) {
   // 生成全套试题
   function generateAll(): SudokuPuzzle[][] {
     const pages: SudokuPuzzle[][] = [];
-    const itemsPerPage = config.rowsPerPage * 3;
+    const itemsPerPage =
+      config.rowsPerPage * getGridSpec(config.gridSize).puzzlesPerRow;
     let currentId = 1;
     const usedIndices = new Set<number>();
 
@@ -80,12 +56,13 @@ export function useSudoku(config: PaperConfig) {
           i,
           itemsPerPage
         );
-        const puzzleObj = Sudoku4x4Engine.generatePuzzleByDynamicTier(
+        const puzzleObj = SudokuEngine.generatePuzzleByDynamicTier(
           tierIndex,
           totalTiers,
           tierName,
           currentId++,
-          usedIndices
+          usedIndices,
+          config.gridSize
         );
         pageList.push(puzzleObj);
       }
@@ -103,7 +80,7 @@ export function useSudoku(config: PaperConfig) {
   ) {
     if (!puzzles || puzzles.length === 0) return;
     const rpp = overrideRowsPerPage || config.rowsPerPage || 2;
-    const itemsPerPage = rpp * 3;
+    const itemsPerPage = rpp * getGridSpec(gridSizeOf(puzzles[0])).puzzlesPerRow;
     const pages: SudokuPuzzle[][] = [];
 
     for (let i = 0; i < puzzles.length; i += itemsPerPage) {

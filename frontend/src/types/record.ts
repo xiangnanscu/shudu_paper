@@ -27,6 +27,7 @@ export interface ExamRecordEntity {
   pagesCount?: number;
   rows_per_page?: number;
   rowsPerPage?: number;
+  grid_size?: number; // 列表接口根据题目快照推算，缺失时按四宫格处理
   detail_json?: string;
   detailJson?: string | ExamDetailData;
   created_at?: string;

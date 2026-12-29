@@ -30,20 +30,24 @@
       </div>
     </div>
 
-    <!-- 中间 4x4 大号触控盘面卡片 (支持左右滑动切题) -->
+    <!-- 中间大号触控盘面卡片 (支持左右滑动切题) -->
     <div
       class="mobile-board-card"
       @touchstart="handleTouchStart"
       @touchend="handleTouchEnd"
     >
-      <div class="mobile-sudoku-board">
-        <template v-for="r in 4" :key="`r-${r}`">
-          <template v-for="c in 4" :key="`c-${c}`">
+      <div
+        class="mobile-sudoku-board"
+        :class="`grid-${size}`"
+        :style="{ '--grid-n': size }"
+      >
+        <template v-for="r in size" :key="`r-${r}`">
+          <template v-for="c in size" :key="`c-${c}`">
             <div
               class="mobile-sudoku-cell"
               :class="[
-                c === 2 ? 'col-border' : '',
-                r === 2 ? 'row-border' : '',
+                isBoxRight(c - 1, size) ? 'col-border' : '',
+                isBoxBottom(r - 1, size) ? 'row-border' : '',
                 isClue(r - 1, c - 1) ? 'is-clue' : 'is-empty',
                 isSelected(r - 1, c - 1) ? 'is-selected' : '',
                 getCellStatusClass(r - 1, c - 1),
@@ -88,9 +92,13 @@
     <div class="mobile-action-area">
       <!-- 答题模式：大号触控虚拟键盘 -->
       <template v-if="examStatus !== 'submitted'">
-        <div class="mobile-keypad">
+        <div
+          class="mobile-keypad"
+          :class="`grid-${size}`"
+          :style="{ '--key-count': size + 1 }"
+        >
           <button
-            v-for="val in [1, 2, 3, 4]"
+            v-for="val in size"
             :key="val"
             type="button"
             class="mobile-keypad-btn"
@@ -200,6 +208,7 @@
 import { ref, computed, watch, onMounted, onUnmounted } from "vue";
 import type { SudokuPuzzle } from "../../types/sudoku";
 import type { ExamStatus, UserAnswers, ExamResult } from "../../types/exam";
+import { gridSizeOf, isBoxBottom, isBoxRight, keyToDigit } from "../../core/grid";
 
 const props = defineProps<{
   puzzles: SudokuPuzzle[];
@@ -257,6 +266,8 @@ const currentPuzzle = computed<SudokuPuzzle | null>(() => {
   return props.puzzles[currentIndex.value] || props.puzzles[0];
 });
 
+const size = computed(() => gridSizeOf(currentPuzzle.value));
+
 // 难度标签文字
 const difficultyText = computed(() => {
   if (!currentPuzzle.value) return "";
@@ -313,8 +324,8 @@ function getCellStatusClass(r: number, c: number): string {
 const currentHolesCount = computed(() => {
   if (!currentPuzzle.value) return 0;
   let count = 0;
-  for (let r = 0; r < 4; r++) {
-    for (let c = 0; c < 4; c++) {
+  for (let r = 0; r < size.value; r++) {
+    for (let c = 0; c < size.value; c++) {
       if (currentPuzzle.value.puzzle[r][c] === 0) count++;
     }
   }
@@ -325,8 +336,8 @@ const currentHolesCount = computed(() => {
 const currentFilledCount = computed(() => {
   if (!currentPuzzle.value) return 0;
   let count = 0;
-  for (let r = 0; r < 4; r++) {
-    for (let c = 0; c < 4; c++) {
+  for (let r = 0; r < size.value; r++) {
+    for (let c = 0; c < size.value; c++) {
       if (currentPuzzle.value.puzzle[r][c] === 0 && getUserVal(r, c) > 0) {
         count++;
       }
@@ -344,8 +355,8 @@ const isCurrentPuzzleFilled = computed(() => {
 const currentWrongCount = computed(() => {
   if (props.examStatus !== "submitted" || !currentPuzzle.value) return 0;
   let count = 0;
-  for (let r = 0; r < 4; r++) {
-    for (let c = 0; c < 4; c++) {
+  for (let r = 0; r < size.value; r++) {
+    for (let c = 0; c < size.value; c++) {
       if (currentPuzzle.value.puzzle[r][c] === 0) {
         const uVal = getUserVal(r, c);
         const sVal = currentPuzzle.value.solution[r][c];
@@ -370,8 +381,8 @@ const isCorrected = computed(() => {
 // 自动定位本题第一个空格
 function focusFirstEmptyCell() {
   if (!currentPuzzle.value) return;
-  for (let r = 0; r < 4; r++) {
-    for (let c = 0; c < 4; c++) {
+  for (let r = 0; r < size.value; r++) {
+    for (let c = 0; c < size.value; c++) {
       if (currentPuzzle.value.puzzle[r][c] === 0) {
         selectedCell.value = { r, c };
         return;
@@ -386,9 +397,9 @@ function focusNextCell(currR: number, currC: number) {
   if (!currentPuzzle.value) return;
 
   // 1. 先寻找当前格后面的第一个【未填空格】
-  for (let r = currR; r < 4; r++) {
+  for (let r = currR; r < size.value; r++) {
     const startCol = r === currR ? currC + 1 : 0;
-    for (let c = startCol; c < 4; c++) {
+    for (let c = startCol; c < size.value; c++) {
       if (currentPuzzle.value.puzzle[r][c] === 0 && !getUserVal(r, c)) {
         selectedCell.value = { r, c };
         return;
@@ -398,7 +409,7 @@ function focusNextCell(currR: number, currC: number) {
 
   // 2. 若后面没有未填空格，从头回绕寻找之前的【未填空格】
   for (let r = 0; r <= currR; r++) {
-    const endCol = r === currR ? currC : 4;
+    const endCol = r === currR ? currC : size.value;
     for (let c = 0; c < endCol; c++) {
       if (currentPuzzle.value.puzzle[r][c] === 0 && !getUserVal(r, c)) {
         selectedCell.value = { r, c };
@@ -408,9 +419,9 @@ function focusNextCell(currR: number, currC: number) {
   }
 
   // 3. 全盘所有空格均已有值，简单移到下一个空格
-  for (let r = currR; r < 4; r++) {
+  for (let r = currR; r < size.value; r++) {
     const startCol = r === currR ? currC + 1 : 0;
-    for (let c = startCol; c < 4; c++) {
+    for (let c = startCol; c < size.value; c++) {
       if (currentPuzzle.value.puzzle[r][c] === 0) {
         selectedCell.value = { r, c };
         return;
@@ -498,8 +509,8 @@ function getDotStatusClass(idx: number): string {
     }
 
     let allCorrect = true;
-    for (let r = 0; r < 4; r++) {
-      for (let c = 0; c < 4; c++) {
+    for (let r = 0; r < size.value; r++) {
+      for (let c = 0; c < size.value; c++) {
         if (p.puzzle[r][c] === 0) {
           const key = `${p.id}_${r}_${c}`;
           if (props.userAnswers[key] !== p.solution[r][c]) {
@@ -515,8 +526,8 @@ function getDotStatusClass(idx: number): string {
 
   // 作答中或未交卷状态
   let isFilled = true;
-  for (let r = 0; r < 4; r++) {
-    for (let c = 0; c < 4; c++) {
+  for (let r = 0; r < size.value; r++) {
+    for (let c = 0; c < size.value; c++) {
       if (p.puzzle[r][c] === 0) {
         const key = `${p.id}_${r}_${c}`;
         if (!props.userAnswers[key]) {
@@ -555,7 +566,7 @@ watch(
   }
 );
 
-// 键盘事件监听（支持外接键盘 1-4, Backspace, 左右方向键）
+// 键盘事件监听（支持外接键盘数字/字母, Backspace, 左右方向键）
 function handleKeyDown(e: KeyboardEvent) {
   // 当有输入框聚焦或模态窗打开时忽略
   const activeEl = document.activeElement;
@@ -574,17 +585,10 @@ function handleKeyDown(e: KeyboardEvent) {
     return;
   }
 
-  if (["1", "2", "3", "4"].includes(e.key)) {
+  const digit = keyToDigit(e.key, size.value);
+  if (digit) {
     e.preventDefault();
-    handleKeypadFill(Number(e.key));
-    return;
-  }
-
-  const keyUpper = e.key.toUpperCase();
-  if (["A", "B", "C", "D"].includes(keyUpper)) {
-    e.preventDefault();
-    const map: Record<string, number> = { A: 1, B: 2, C: 3, D: 4 };
-    handleKeypadFill(map[keyUpper]);
+    handleKeypadFill(digit);
     return;
   }
 

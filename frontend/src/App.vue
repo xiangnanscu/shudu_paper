@@ -3,6 +3,7 @@
   <TrainingModule
     v-if="currentModule === 'training'"
     :initial-symbol-type="config.symbolType"
+    :initial-grid-size="config.gridSize"
     @back-to-paper="currentModule = 'paper'"
   />
 
@@ -15,6 +16,7 @@
       @print="handlePrint"
       @regenerate="handleRegenerate"
       @change-structure="handleStructureChange"
+      @change-grid-size="handleGridSizeChange"
       @open-training="handleOpenTraining"
     />
 
@@ -95,8 +97,8 @@
             :current-page-number="idx + 1"
             :total-sheets="reviewPagesData.length"
             :puzzles="pagePuzzles"
-            :board-size="reviewBoardSize"
-            :cell-font-size="reviewCellFontSize"
+            :board-size="reviewBoardMetrics.boardSize"
+            :cell-font-size="reviewBoardMetrics.cellFontSize"
             :symbol-map="reviewSymbolMap"
             exam-status="submitted"
             :user-answers="reviewRecordDetail.userAnswers"
@@ -118,6 +120,7 @@
       :popover-top="keypad.popoverTop.value"
       :arrow-left="keypad.arrowLeft.value"
       :has-user-val="keypad.hasUserVal.value"
+      :digit-count="config.gridSize"
       :symbol-map="sudoku.currentSymbolMap.value"
       @fill="handleKeypadFill"
     />
@@ -193,10 +196,11 @@
 import { reactive, ref, computed, toRef, watch, onMounted, onUnmounted, nextTick } from "vue";
 import type { PaperConfig } from "./types/config";
 import type { ExamRecordDetail } from "./types/record";
-import type { SudokuPuzzle } from "./types/sudoku";
+import type { GridSize, SudokuPuzzle } from "./types/sudoku";
 import type { ExamResult } from "./types/exam";
 import { SYMBOL_SETS } from "./core/symbols";
 import { getDifficultyDisplayLabel } from "./core/difficulty";
+import { GRID_SPECS, getBoardMetrics, getGridSpec, gridSizeOf } from "./core/grid";
 import { useSudoku } from "./composables/useSudoku";
 import { useExamTimer } from "./composables/useExamTimer";
 import { useExam } from "./composables/useExam";
@@ -247,13 +251,14 @@ const correctedPuzzleIds = ref<Set<number>>(new Set());
 
 // 试卷及考务基础配置
 const config = reactive<PaperConfig>({
+  gridSize: 4,
   pagesCount: 1,
   rowsPerPage: 2, // 默认 2 行 (6 题 · 启蒙特大 · 推荐)
   tierDivision: 6,
   difficulty: "tier_6_6",
   symbolType: "numbers",
-  paperTitle: "四宫格数独 · 启蒙思维训练卷",
-  paperSubtitle: "专项要点：唯余法阶梯训练 · 科学量化工作量",
+  paperTitle: GRID_SPECS[4].defaultTitle,
+  paperSubtitle: GRID_SPECS[4].defaultSubtitle,
   studentName: "",
   studentClass: "",
   showName: true,
@@ -313,6 +318,7 @@ useKeyboard({
   },
   onRegenerate: handleRegenerate,
   getActiveCell: () => keypad.activeCell.value,
+  getGridSize: () => config.gridSize,
 });
 
 // 难度值对应的展示名称（与规格面板选项一致）
@@ -412,7 +418,7 @@ async function handleSelectCell(
 
   const key = `${puzzleId}_${r}_${c}`;
   const hasVal = exam.userAnswers.value[key] !== undefined;
-  keypad.open(elem, puzzleId, r, c, hasVal);
+  keypad.open(elem, puzzleId, r, c, hasVal, config.gridSize);
 }
 
 // 虚拟键盘填入
@@ -520,11 +526,29 @@ async function handleViewRecordDetail(recordId: string) {
 }
 
 // 历史复盘试卷专用 A4 打印数据切片与配置
+const reviewGridSize = computed<GridSize>(() =>
+  gridSizeOf(reviewRecordDetail.value?.puzzles?.[0])
+);
+
+const reviewRowsPerPage = computed(
+  () => reviewRecordDetail.value?.rows_per_page ?? reviewRecordDetail.value?.rowsPerPage ?? 2
+);
+
+// 卷头仍是某一规格的默认文案时，换成目标规格的默认文案；用户自定义过的（含清空）保持不变
+function resolveHeaderText(
+  key: "defaultTitle" | "defaultSubtitle",
+  current: string,
+  size: GridSize
+): string {
+  const isDefault = Object.values(GRID_SPECS).some((s) => s[key] === current);
+  return isDefault ? GRID_SPECS[size][key] : current;
+}
+
 const reviewPagesData = computed<SudokuPuzzle[][]>(() => {
   if (!reviewRecordDetail.value || !reviewRecordDetail.value.puzzles) return [];
   const puzzles = reviewRecordDetail.value.puzzles;
-  const rows = reviewRecordDetail.value.rows_per_page ?? reviewRecordDetail.value.rowsPerPage ?? 2;
-  const perPage = rows * 3;
+  const perPage =
+    reviewRowsPerPage.value * getGridSpec(reviewGridSize.value).puzzlesPerRow;
   const pages: SudokuPuzzle[][] = [];
   for (let i = 0; i < puzzles.length; i += perPage) {
     pages.push(puzzles.slice(i, i + perPage));
@@ -535,12 +559,21 @@ const reviewPagesData = computed<SudokuPuzzle[][]>(() => {
 const reviewPaperConfig = computed<PaperConfig>(() => {
   const r = reviewRecordDetail.value;
   return {
+    gridSize: reviewGridSize.value,
     pagesCount: reviewPagesData.value.length || 1,
-    rowsPerPage: (r?.rows_per_page ?? r?.rowsPerPage ?? 2) as 2 | 3,
+    rowsPerPage: reviewRowsPerPage.value,
     difficulty: (r?.difficulty ?? "medium") as any,
     symbolType: (r?.symbol_type ?? r?.symbolType ?? "numbers") as any,
-    paperTitle: config.paperTitle || "四宫格数独思维训练",
-    paperSubtitle: config.paperSubtitle || "培养专注力 · 建立数感 · 锻炼逻辑推理",
+    paperTitle: resolveHeaderText(
+      "defaultTitle",
+      config.paperTitle || GRID_SPECS[4].defaultTitle,
+      reviewGridSize.value
+    ),
+    paperSubtitle: resolveHeaderText(
+      "defaultSubtitle",
+      config.paperSubtitle || GRID_SPECS[4].defaultSubtitle,
+      reviewGridSize.value
+    ),
     studentName: r?.student_name ?? r?.studentName ?? config.studentName ?? "",
     studentClass: r?.student_class ?? r?.studentClass ?? config.studentClass ?? "",
     showName: true,
@@ -571,20 +604,14 @@ const reviewExamResult = computed<ExamResult | null>(() => {
     studentName: r.student_name ?? r.studentName ?? config.studentName ?? "",
     studentClass: r.student_class ?? r.studentClass ?? config.studentClass ?? "",
     pagesCount: reviewPagesData.value.length || 1,
-    rowsPerPage: (r.rows_per_page ?? r.rowsPerPage ?? 2) as 2 | 3,
+    rowsPerPage: reviewRowsPerPage.value,
     createdAt: r.created_at ?? r.createdAt ?? "",
   };
 });
 
-const reviewBoardSize = computed(() => {
-  const rows = reviewRecordDetail.value?.rows_per_page ?? reviewRecordDetail.value?.rowsPerPage ?? 2;
-  return rows === 3 ? "172px" : "198px";
-});
-
-const reviewCellFontSize = computed(() => {
-  const rows = reviewRecordDetail.value?.rows_per_page ?? reviewRecordDetail.value?.rowsPerPage ?? 2;
-  return rows === 3 ? "24px" : "28px";
-});
+const reviewBoardMetrics = computed(() =>
+  getBoardMetrics(reviewGridSize.value, reviewRowsPerPage.value)
+);
 
 const reviewSymbolMap = computed(() => {
   const type = (reviewRecordDetail.value?.symbol_type ?? reviewRecordDetail.value?.symbolType ?? "numbers") as keyof typeof SYMBOL_SETS;
@@ -643,6 +670,7 @@ async function handleRedoRecord(recordOrId: string | ExamRecordDetail) {
   correctedPuzzleIds.value = new Set();
 
   // 恢复试卷参数
+  applyGridSize(gridSizeOf(detail.puzzles[0]));
   if (detail.difficulty) {
     config.difficulty = detail.difficulty as any;
   }
@@ -737,6 +765,25 @@ function applyRegenerate() {
   nextTick(() => {
     scale.updateScale();
   });
+}
+
+// 应用宫格规格：行数超出可选范围时回到默认，卷头仅在仍为默认文案时跟随切换
+function applyGridSize(size: GridSize) {
+  const spec = GRID_SPECS[size];
+  config.gridSize = size;
+  if (!spec.rowOptions.includes(config.rowsPerPage)) {
+    config.rowsPerPage = spec.defaultRows;
+  }
+  config.paperTitle = resolveHeaderText("defaultTitle", config.paperTitle, size);
+  config.paperSubtitle = resolveHeaderText("defaultSubtitle", config.paperSubtitle, size);
+}
+
+// 切换四宫格 / 六宫格：先确认再生效，取消时无需回滚
+async function handleGridSizeChange(size: GridSize) {
+  if (size === config.gridSize) return;
+  if (!(await confirmAbandonExam(`切换为${GRID_SPECS[size].name}将重新生成整套试卷`))) return;
+  applyGridSize(size);
+  applyRegenerate();
 }
 
 // 试卷结构改变（页数、行数、难度分档、难度改变时自动重新生成，含防误触确认）

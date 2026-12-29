@@ -1,15 +1,17 @@
-import type { Grid4x4, SudokuPuzzle } from "../types/sudoku";
+import type { Grid, GridSize, SudokuPuzzle } from "../types/sudoku";
+import { GRID_SPECS, getBlockCells, getBlockIndex } from "./grid";
 import rawClassesCsv from "./sudoku-classes.csv?raw";
+import rawClassesCsv6 from "./sudoku-classes-6x6.csv?raw";
 
 export interface SudokuClassRecord {
   puzzle: string;
   solution: string;
-  workloadNaked: number;
+  workload: number;
 }
 
 /**
- * 解析按 workloadNaked 升序排好序的原始 CSV 表格数据
- * 列：puzzle,solution,workloadNaked
+ * 解析按工作量升序排好序的原始 CSV 表格数据
+ * 列：puzzle,solution,工作量 (四宫格为 workloadNaked，六宫格为唯余 + 摒除模型的 workload)
  */
 function parseClassesCsv(csv: string): SudokuClassRecord[] {
   const lines = csv.trim().split(/\r?\n/);
@@ -23,31 +25,31 @@ function parseClassesCsv(csv: string): SudokuClassRecord[] {
       records.push({
         puzzle: parts[0],
         solution: parts[1],
-        workloadNaked: parseFloat(parts[2]),
+        workload: parseFloat(parts[2]),
       });
     }
   }
   return records;
 }
 
-export const SUDOKU_CLASSES: SudokuClassRecord[] = parseClassesCsv(rawClassesCsv);
+export const SUDOKU_CLASSES: Record<GridSize, SudokuClassRecord[]> = {
+  4: parseClassesCsv(rawClassesCsv),
+  6: parseClassesCsv(rawClassesCsv6),
+};
 
 // ---------------------------------------------------------------- 几何结构与对称变换群
-export const UNITS: number[][] = (() => {
-  const u: number[][] = [];
-  for (let r = 0; r < 4; r++) u.push([0, 1, 2, 3].map((c) => r * 4 + c));
-  for (let c = 0; c < 4; c++) u.push([0, 1, 2, 3].map((r) => r * 4 + c));
-  for (let b = 0; b < 4; b++) {
-    const br = (b >> 1) * 2;
-    const bc = (b & 1) * 2;
-    u.push([[0, 0], [0, 1], [1, 0], [1, 1]].map(([dr, dc]) => (br + dr) * 4 + bc + dc));
-  }
-  return u;
-})();
+function buildUnits(size: GridSize): number[][] {
+  const idx = Array.from({ length: size }, (_, i) => i);
+  return [
+    ...idx.map((r) => idx.map((c) => r * size + c)),
+    ...idx.map((c) => idx.map((r) => r * size + c)),
+    ...idx.map((b) => getBlockCells(b, size).map(([r, c]) => r * size + c)),
+  ];
+}
 
-export const PEERS: number[][] = (() => {
-  const p = Array.from({ length: 16 }, () => new Set<number>());
-  for (const u of UNITS) {
+function buildPeers(size: GridSize): number[][] {
+  const p = Array.from({ length: size * size }, () => new Set<number>());
+  for (const u of UNITS[size]) {
     for (const i of u) {
       for (const j of u) {
         if (i !== j) p[i].add(j);
@@ -55,53 +57,76 @@ export const PEERS: number[][] = (() => {
     }
   }
   return p.map((s) => [...s]);
-})();
+}
 
-function permutations(arr: number[]): number[][] {
-  if (arr.length <= 1) return [arr.slice()];
-  const out: number[][] = [];
-  arr.forEach((x, i) => {
-    const rest = arr.slice(0, i).concat(arr.slice(i + 1));
-    for (const p of permutations(rest)) out.push([x, ...p]);
-  });
+/** 每种规格的全部行、列、宫单元（格子以行优先的一维下标表示） */
+export const UNITS: Record<GridSize, number[][]> = { 4: buildUnits(4), 6: buildUnits(6) };
+
+/** 每个格子的同行、同列、同宫格子 */
+export const PEERS: Record<GridSize, number[][]> = { 4: buildPeers(4), 6: buildPeers(6) };
+
+/** 根据一维盘面长度识别规格：16 格为四宫格，36 格为六宫格 */
+function sizeOfCells(length: number): GridSize {
+  return length === 36 ? 6 : 4;
+}
+
+function shuffle<T>(arr: T[], rng: () => number): T[] {
+  const out = arr.slice();
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
   return out;
 }
 
-/** 128 个格子位置变换：行重排(8) × 列重排(8) × 转置(2)；行重排只在带内换行或整带互换 */
-export const CELL_MAPS: number[][] = (() => {
-  const perms = permutations([0, 1, 2, 3]).filter(
-    (p) => (p[0] >> 1) === (p[1] >> 1) && (p[2] >> 1) === (p[3] >> 1)
+/** 随机行（列）重排：只在带内换行，或整带互换，保证宫结构不被破坏 */
+function randomLinePerm(size: GridSize, bandSize: number, rng: () => number): number[] {
+  const bands = shuffle(
+    Array.from({ length: size / bandSize }, (_, b) => b),
+    rng
   );
-  const maps: number[][] = [];
-  for (const rp of perms) {
-    for (const cp of perms) {
-      for (const t of [0, 1]) {
-        const m = new Array(16);
-        for (let i = 0; i < 16; i++) {
-          let nr = rp[i >> 2];
-          let nc = cp[i & 3];
-          if (t) [nr, nc] = [nc, nr];
-          m[i] = nr * 4 + nc;
-        }
-        maps.push(m);
-      }
-    }
-  }
-  return maps;
-})();
+  return bands.flatMap((b) =>
+    shuffle(
+      Array.from({ length: bandSize }, (_, i) => b * bandSize + i),
+      rng
+    )
+  );
+}
 
-/** 24 个数字重命名：dp[d-1] 为数字 d 的新名字 */
-export const DIGIT_PERMS: number[][] = permutations([1, 2, 3, 4]);
+/**
+ * 随机格子位置变换：行重排 × 列重排 × 转置
+ * 转置只适用于正方形宫（四宫格共 128 种）；六宫格的 2x3 宫转置后宫形会变，故不转置（共 3456 种）
+ */
+export function randomCellMap(size: GridSize, rng: () => number = Math.random): number[] {
+  const { boxRows, boxCols } = GRID_SPECS[size];
+  const rp = randomLinePerm(size, boxRows, rng);
+  const cp = randomLinePerm(size, boxCols, rng);
+  const transpose = boxRows === boxCols && rng() < 0.5;
+  return Array.from({ length: size * size }, (_, i) => {
+    const nr = rp[Math.floor(i / size)];
+    const nc = cp[i % size];
+    return transpose ? nc * size + nr : nr * size + nc;
+  });
+}
+
+/** 随机数字重命名：dp[d-1] 为数字 d 的新名字 */
+export function randomDigitPerm(size: GridSize, rng: () => number = Math.random): number[] {
+  return shuffle(
+    Array.from({ length: size }, (_, i) => i + 1),
+    rng
+  );
+}
 
 function popcount(x: number): number {
-  x -= (x >> 1) & 0x5;
-  return (x & 0x3) + ((x >> 2) & 0x3);
+  let n = 0;
+  for (; x; x &= x - 1) n++;
+  return n;
 }
 
 // ---------------------------------------------------------------- 变换与求解
 export function transform(str: string, m: number[], dp: number[]): string {
-  const out = new Array(16);
-  for (let i = 0; i < 16; i++) {
+  const out = new Array(str.length);
+  for (let i = 0; i < str.length; i++) {
     const d = str.charCodeAt(i) - 48;
     out[m[i]] = d ? dp[d - 1] : 0;
   }
@@ -112,34 +137,35 @@ export function instantiate(
   cls: { puzzle: string; solution: string },
   rng: () => number = Math.random
 ): { puzzle: string; solution: string } {
-  const m = CELL_MAPS[Math.floor(rng() * CELL_MAPS.length)];
-  const dp = DIGIT_PERMS[Math.floor(rng() * DIGIT_PERMS.length)];
+  const size = sizeOfCells(cls.puzzle.length);
+  const m = randomCellMap(size, rng);
+  const dp = randomDigitPerm(size, rng);
   return {
     puzzle: transform(cls.puzzle, m, dp),
     solution: transform(cls.solution, m, dp),
   };
 }
 
-export function stringToGrid(str: string): Grid4x4 {
-  const grid: Grid4x4 = [];
-  for (let r = 0; r < 4; r++) {
-    const row: number[] = [];
-    for (let c = 0; c < 4; c++) {
-      row.push(Number(str[r * 4 + c]));
-    }
-    grid.push(row);
+/** 随机生成一个合法终盘：标准循环模式 + 随机行列重排与数字重命名 */
+export function randomSolution(size: GridSize, rng: () => number = Math.random): Grid {
+  const { boxRows, boxCols } = GRID_SPECS[size];
+  let base = "";
+  for (let r = 0; r < size; r++) {
+    const offset = (r % boxRows) * boxCols + Math.floor(r / boxRows);
+    for (let c = 0; c < size; c++) base += ((offset + c) % size) + 1;
   }
-  return grid;
+  return stringToGrid(transform(base, randomCellMap(size, rng), randomDigitPerm(size, rng)));
 }
 
-export function gridToString(grid: Grid4x4): string {
-  let str = "";
-  for (let r = 0; r < 4; r++) {
-    for (let c = 0; c < 4; c++) {
-      str += grid[r][c];
-    }
-  }
-  return str;
+export function stringToGrid(str: string): Grid {
+  const size = sizeOfCells(str.length);
+  return Array.from({ length: size }, (_, r) =>
+    Array.from(str.slice(r * size, (r + 1) * size), Number)
+  );
+}
+
+export function gridToString(grid: Grid): string {
+  return grid.map((row) => row.join("")).join("");
 }
 
 /**
@@ -150,18 +176,21 @@ export function solve(
   limit = 2
 ): { count: number; first: string | null } {
   const g = Array.from(puzzle, Number);
+  const size = sizeOfCells(g.length);
+  const peers = PEERS[size];
+  const all = (1 << size) - 1;
   let count = 0;
   let first: string | null = null;
   const rec = () => {
     if (count >= limit) return;
     let best = -1;
     let bestMask = 0;
-    let bestN = 5;
-    for (let i = 0; i < 16; i++) {
+    let bestN = size + 1;
+    for (let i = 0; i < g.length; i++) {
       if (g[i]) continue;
       let seen = 0;
-      for (const j of PEERS[i]) if (g[j]) seen |= 1 << (g[j] - 1);
-      const free = 15 & ~seen;
+      for (const j of peers[i]) if (g[j]) seen |= 1 << (g[j] - 1);
+      const free = all & ~seen;
       const n = popcount(free);
       if (n < bestN) {
         bestN = n;
@@ -175,7 +204,7 @@ export function solve(
       if (!first) first = g.join("");
       return;
     }
-    for (let d = 0; d < 4; d++) {
+    for (let d = 0; d < size; d++) {
       if ((bestMask >> d) & 1) {
         g[best] = d + 1;
         rec();
@@ -195,16 +224,18 @@ export function profile(
   puzzleDigits: number[],
   mode: "naked" | "full" = "naked"
 ): { widths: number[]; rounds: number; workload: number } {
-  const cand = new Array(16).fill(15);
-  const placed = new Array(16).fill(false);
+  const cells = puzzleDigits.length;
+  const size = sizeOfCells(cells);
+  const cand = new Array(cells).fill((1 << size) - 1);
+  const placed = new Array(cells).fill(false);
   const place = (i: number, d: number) => {
     const bit = 1 << (d - 1);
     if (!(cand[i] & bit)) throw new Error("inconsistent puzzle");
     cand[i] = bit;
     placed[i] = true;
-    for (const j of PEERS[i]) cand[j] &= ~bit;
+    for (const j of PEERS[size][i]) cand[j] &= ~bit;
   };
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < cells; i++) {
     if (puzzleDigits[i]) place(i, puzzleDigits[i]);
   }
 
@@ -213,14 +244,14 @@ export function profile(
   let cost = 0;
   while (remaining > 0) {
     const moves = new Map<number, number>();
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < cells; i++) {
       if (!placed[i] && popcount(cand[i]) === 1) {
         moves.set(i, Math.log2(cand[i]) + 1);
       }
     }
     if (mode === "full") {
-      for (const u of UNITS) {
-        for (let d = 0; d < 4; d++) {
+      for (const u of UNITS[size]) {
+        for (let d = 0; d < size; d++) {
           let cnt = 0;
           let last = -1;
           for (const i of u) {
@@ -258,9 +289,10 @@ export function profile(
  */
 export function getTierSlice(
   tierIndex: number,
-  totalTiers: number
+  totalTiers: number,
+  gridSize: GridSize = 4
 ): { start: number; end: number; count: number } {
-  const total = SUDOKU_CLASSES.length;
+  const total = SUDOKU_CLASSES[gridSize].length;
   const clampedTotal = Math.max(1, totalTiers);
   const clampedIndex = Math.max(0, Math.min(clampedTotal - 1, tierIndex));
   const start = Math.floor((clampedIndex * total) / clampedTotal);
@@ -268,21 +300,20 @@ export function getTierSlice(
   return { start, end, count: end - start };
 }
 
-// ---------------------------------------------------------------- 四宫格数独主引擎
-export class Sudoku4x4Engine {
+// ---------------------------------------------------------------- 数独主引擎
+export class SudokuEngine {
   /**
-   * 检查在 (r, c) 填入 val 是否合法（满足 4x4 行、列、2x2 宫格规则）
+   * 检查在 (r, c) 填入 val 是否合法（满足行、列、宫规则）
    */
-  static isValid(grid: Grid4x4, r: number, c: number, val: number): boolean {
-    for (let i = 0; i < 4; i++) {
+  static isValid(grid: Grid, r: number, c: number, val: number): boolean {
+    const size = grid.length as GridSize;
+    for (let i = 0; i < size; i++) {
       if (grid[r][i] === val || grid[i][c] === val) return false;
     }
-    const br = Math.floor(r / 2) * 2;
-    const bc = Math.floor(c / 2) * 2;
-    for (let i = 0; i < 2; i++) {
-      for (let j = 0; j < 2; j++) {
-        if (grid[br + i][bc + j] === val) return false;
-      }
+    if (
+      getBlockCells(getBlockIndex(r, c, size), size).some(([br, bc]) => grid[br][bc] === val)
+    ) {
+      return false;
     }
     return true;
   }
@@ -290,15 +321,15 @@ export class Sudoku4x4Engine {
   /**
    * 统计解的数量，用来严格保障唯一解
    */
-  static countSolutions(grid: Grid4x4, limit = 2): number {
+  static countSolutions(grid: Grid, limit = 2): number {
     return solve(gridToString(grid), limit).count;
   }
 
   /**
-   * 获取按 workloadNaked 升序排列的全部类库数据
+   * 获取按工作量升序排列的全部类库数据
    */
-  static getAllClasses(): SudokuClassRecord[] {
-    return SUDOKU_CLASSES;
+  static getAllClasses(gridSize: GridSize = 4): SudokuClassRecord[] {
+    return SUDOKU_CLASSES[gridSize];
   }
 
   /**
@@ -309,6 +340,7 @@ export class Sudoku4x4Engine {
    * @param tierName 档位名称（如 "简单", "适中", "4级", "6级" 等）
    * @param id 题目编号
    * @param usedIndices 本试卷已使用的题目索引集合，避免试卷内拓扑重复
+   * @param gridSize 宫格规格 (4 四宫格 / 6 六宫格)
    * @param rng 随机数生成器
    */
   static generatePuzzleByDynamicTier(
@@ -317,9 +349,10 @@ export class Sudoku4x4Engine {
     tierName = "",
     id = 1,
     usedIndices?: Set<number>,
+    gridSize: GridSize = 4,
     rng: () => number = Math.random
   ): SudokuPuzzle {
-    const { start, end } = getTierSlice(tierIndex, totalTiers);
+    const { start, end } = getTierSlice(tierIndex, totalTiers, gridSize);
 
     // 候选索引列表：优先选本套卷子尚未用过的等价类
     let chosenIdx: number;
@@ -340,13 +373,13 @@ export class Sudoku4x4Engine {
       usedIndices.add(chosenIdx);
     }
 
-    const cls = SUDOKU_CLASSES[chosenIdx];
-    // 随机施加 3072 种对称与置换变换
+    const cls = SUDOKU_CLASSES[gridSize][chosenIdx];
+    // 随机施加对称与数字置换变换
     const inst = instantiate(cls, rng);
 
     // 计算实际已知数（线索数）
     let cluesCount = 0;
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < inst.puzzle.length; i++) {
       if (inst.puzzle[i] !== "0") cluesCount++;
     }
 
@@ -359,7 +392,7 @@ export class Sudoku4x4Engine {
       cluesCount,
       puzzle: puzzleGrid,
       solution: solutionGrid,
-      workloadNaked: cls.workloadNaked,
+      ...(gridSize === 4 ? { workloadNaked: cls.workload } : { workload: cls.workload }),
       tierIndex,
       totalTiers,
       tierName,
@@ -386,7 +419,7 @@ export class Sudoku4x4Engine {
     } else {
       tierIndex = 1;
     }
-    return Sudoku4x4Engine.generatePuzzleByDynamicTier(
+    return SudokuEngine.generatePuzzleByDynamicTier(
       tierIndex,
       totalTiers,
       tierIndex === 0 ? "简单" : tierIndex === 1 ? "适中" : "困难",
@@ -417,8 +450,8 @@ export class Sudoku4x4Engine {
    * 兼容保留：两格假设特征分析
    */
   static analyzeHypothesisFeatures(
-    puzzle: Grid4x4,
-    solution: Grid4x4
+    puzzle: Grid,
+    solution: Grid
   ): {
     has1HoleUnit: boolean;
     directCount: number;
@@ -426,7 +459,7 @@ export class Sudoku4x4Engine {
     rowDirectCount: number;
     rowDeepCount: number;
   } {
-    const units = Sudoku4x4Engine.getUnits();
+    const units = SudokuEngine.getUnits();
     let has1HoleUnit = false;
     let directCount = 0;
     let deepCount = 0;
@@ -446,8 +479,8 @@ export class Sudoku4x4Engine {
         const v1Wrong = v2Corr;
         const v2Wrong = v1Corr;
 
-        const valid1 = Sudoku4x4Engine.isValid(puzzle, c1[0], c1[1], v1Wrong);
-        const valid2 = Sudoku4x4Engine.isValid(puzzle, c2[0], c2[1], v2Wrong);
+        const valid1 = SudokuEngine.isValid(puzzle, c1[0], c1[1], v1Wrong);
+        const valid2 = SudokuEngine.isValid(puzzle, c2[0], c2[1], v2Wrong);
 
         const isDirect = !valid1 || !valid2;
 
@@ -477,7 +510,7 @@ export class Sudoku4x4Engine {
     targetType: "direct" | "deep",
     id = 1
   ): SudokuPuzzle {
-    const puzzle = Sudoku4x4Engine.generatePuzzleByDynamicTier(1, 3, "适中", id);
+    const puzzle = SudokuEngine.generatePuzzleByDynamicTier(1, 3, "适中", id);
     puzzle.hypoType = targetType;
     return puzzle;
   }

@@ -46,7 +46,7 @@
   .btn-back-paper {
     order: 1;
   }
-  .training-mode-pills {
+  .training-nav-row {
     order: 2;
   }
   .training-header-right {
@@ -55,6 +55,23 @@
     align-items: center;
     gap: 8px;
   }
+}
+
+/* 规格切换与技巧分类同处一行 */
+.training-nav-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.training-nav-row .training-grid-switch {
+  border-radius: 9999px;
+}
+
+.training-nav-row .grid-size-btn {
+  padding: 5px 10px;
+  border-radius: 9999px;
+  font-size: 0.84rem;
 }
 
 .training-header-left {
@@ -308,8 +325,8 @@
 
 .training-board-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  grid-template-rows: repeat(4, 1fr);
+  grid-template-columns: repeat(var(--grid-n, 4), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--grid-n, 4), minmax(0, 1fr));
   width: 100%;
   height: 100%;
   border: 2.5px solid #334155;
@@ -446,12 +463,16 @@
   box-sizing: border-box;
 }
 
-/* 2x2 宫粗分界线 */
-.t-cell.border-col-2 {
+.training-board-grid.grid-6 .t-cell {
+  font-size: 1.4rem;
+}
+
+/* 宫粗分界线 */
+.t-cell.border-box-right {
   border-right: 2.5px solid #334155;
 }
 
-.t-cell.border-row-2 {
+.t-cell.border-box-bottom {
   border-bottom: 2.5px solid #334155;
 }
 
@@ -730,7 +751,7 @@
 /* 大号触控选择按键 */
 .training-keypad {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(var(--key-count, 4), minmax(0, 1fr));
   gap: 8px;
   width: 100%;
 }
@@ -994,8 +1015,23 @@
   }
 
   /* 模式选择在移动端平铺整行，手感绝佳 */
+  .training-nav-row {
+    gap: 6px;
+  }
+
+  .training-nav-row .training-grid-switch {
+    padding: 2px;
+    gap: 2px;
+  }
+
+  .training-nav-row .grid-size-btn {
+    padding: 6px 7px;
+    font-size: 0.8rem;
+  }
+
   .training-mode-pills {
-    width: 100%;
+    flex: 1;
+    min-width: 0;
     display: flex;
     justify-content: space-between;
     padding: 2px;

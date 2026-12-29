@@ -1,11 +1,14 @@
 import { onMounted, onUnmounted } from "vue";
 import type { ActiveCell } from "../types/exam";
+import type { GridSize } from "../types/sudoku";
+import { keyToDigit } from "../core/grid";
 
 interface KeyboardOptions {
   onFill: (val: number) => void;
   onEscape: () => void;
   onRegenerate: () => void;
   getActiveCell: () => ActiveCell | null;
+  getGridSize: () => GridSize;
 }
 
 export function useKeyboard(options: KeyboardOptions) {
@@ -20,25 +23,10 @@ export function useKeyboard(options: KeyboardOptions) {
 
     // 2. 处于输入激活状态时的按键处理
     if (activeCell) {
-      if (["1", "2", "3", "4"].includes(e.key)) {
+      const digit = keyToDigit(e.key, options.getGridSize());
+      if (digit) {
         e.preventDefault();
-        options.onFill(parseInt(e.key, 10));
-        return;
-      }
-
-      const letterMap: Record<string, number> = {
-        a: 1,
-        b: 2,
-        c: 3,
-        d: 4,
-        A: 1,
-        B: 2,
-        C: 3,
-        D: 4,
-      };
-      if (letterMap[e.key]) {
-        e.preventDefault();
-        options.onFill(letterMap[e.key]);
+        options.onFill(digit);
         return;
       }
 

@@ -41,7 +41,10 @@
         <!-- 左侧：盘面与控制器 -->
         <div class="step-player-board-panel">
           <!-- 题目与题型标签 -->
-          <div style="display: flex; align-items: center; justify-content: space-between; width: 260px;">
+          <div
+            style="display: flex; align-items: center; justify-content: space-between; max-width: 100%;"
+            :style="{ width: size === 6 ? '312px' : '260px' }"
+          >
             <div style="display: flex; align-items: center; gap: 6px;">
               <span style="font-weight: 700; font-size: 1rem; color: #0f172a;">
                 第 {{ currentDisplayPuzzle.id }} 题
@@ -59,17 +62,23 @@
             </span>
           </div>
 
-          <!-- 4x4 盘面展示 (单格放大以提供极佳复盘体验) -->
+          <!-- 盘面展示 (单格放大以提供极佳复盘体验) -->
           <div
             class="sudoku-board"
-            style="width: 260px; height: 260px; position: relative;"
+            :style="{
+              width: size === 6 ? '312px' : '260px',
+              maxWidth: '100%',
+              aspectRatio: '1 / 1',
+              position: 'relative',
+              '--grid-n': size,
+            }"
           >
-            <template v-for="r in 4" :key="r">
-              <template v-for="c in 4" :key="c">
+            <template v-for="r in size" :key="r">
+              <template v-for="c in size" :key="c">
                 <div
                   class="sudoku-cell"
-                  :class="getCellClass(r - 1, c - 1)"
-                  style="font-size: 32px;"
+                  :class="[getCellClass(r - 1, c - 1), cellBorderClasses(r - 1, c - 1, size)]"
+                  :style="{ fontSize: size === 6 ? '26px' : '32px' }"
                   :title="getCellTitle(r - 1, c - 1)"
                 >
                   <!-- 初始已知数 -->
@@ -263,6 +272,7 @@
 import { ref, computed, watch, onUnmounted, nextTick } from "vue";
 import type { SudokuPuzzle } from "../../types/sudoku";
 import type { AnswerStep } from "../../types/exam";
+import { cellBorderClasses, getBlockCells, getBlockIndex, gridSizeOf } from "../../core/grid";
 
 const props = withDefaults(
   defineProps<{
@@ -325,6 +335,8 @@ const currentDisplayPuzzle = computed<SudokuPuzzle>(() => {
   };
 });
 
+const size = computed(() => gridSizeOf(currentDisplayPuzzle.value));
+
 // 还原当前步推演下的当前盘面答案状态
 const currentAnswers = computed<Record<string, number>>(() => {
   const ans: Record<string, number> = {};
@@ -377,7 +389,7 @@ const conflictCells = computed<Array<{ r: number; c: number }>>(() => {
   const { r: curR, c: curC } = step;
 
   // 1. 同行检查
-  for (let c = 0; c < 4; c++) {
+  for (let c = 0; c < size.value; c++) {
     if (c === curC) continue;
     const clue = p.puzzle[curR][c];
     const userVal = currentAnswers.value[`${curR}_${c}`];
@@ -387,7 +399,7 @@ const conflictCells = computed<Array<{ r: number; c: number }>>(() => {
   }
 
   // 2. 同列检查
-  for (let r = 0; r < 4; r++) {
+  for (let r = 0; r < size.value; r++) {
     if (r === curR) continue;
     const clue = p.puzzle[r][curC];
     const userVal = currentAnswers.value[`${r}_${curC}`];
@@ -396,18 +408,14 @@ const conflictCells = computed<Array<{ r: number; c: number }>>(() => {
     }
   }
 
-  // 3. 同宫检查 (2x2)
-  const blockRow = Math.floor(curR / 2) * 2;
-  const blockCol = Math.floor(curC / 2) * 2;
-  for (let r = blockRow; r < blockRow + 2; r++) {
-    for (let c = blockCol; c < blockCol + 2; c++) {
-      if (r === curR && c === curC) continue;
-      const clue = p.puzzle[r][c];
-      const userVal = currentAnswers.value[`${r}_${c}`];
-      if (clue === val || userVal === val) {
-        if (!conflicts.some((item) => item.r === r && item.c === c)) {
-          conflicts.push({ r, c });
-        }
+  // 3. 同宫检查
+  for (const [r, c] of getBlockCells(getBlockIndex(curR, curC, size.value), size.value)) {
+    if (r === curR && c === curC) continue;
+    const clue = p.puzzle[r][c];
+    const userVal = currentAnswers.value[`${r}_${c}`];
+    if (clue === val || userVal === val) {
+      if (!conflicts.some((item) => item.r === r && item.c === c)) {
+        conflicts.push({ r, c });
       }
     }
   }

@@ -38,32 +38,40 @@
         </div>
       </div>
 
-      <!-- 技巧分类选择胶囊 (移动端第二行全宽平铺，桌面端自然排列在中间) -->
-      <div class="training-mode-pills">
-        <button
-          type="button"
-          class="mode-pill-btn"
-          :class="{ active: mode === 'naked' }"
-          @click="switchMode('naked')"
-        >
-          🔍 唯余专项
-        </button>
-        <button
-          type="button"
-          class="mode-pill-btn"
-          :class="{ active: mode === 'hidden' }"
-          @click="switchMode('hidden')"
-        >
-          ⚡ 摒除专项
-        </button>
-        <button
-          type="button"
-          class="mode-pill-btn"
-          :class="{ active: mode === 'mixed' }"
-          @click="switchMode('mixed')"
-        >
-          🎯 综合实战
-        </button>
+      <!-- 宫格规格切换与技巧分类选择胶囊 (移动端第二行全宽平铺，桌面端自然排列在中间) -->
+      <div class="training-nav-row">
+        <GridSizeSwitch
+          class="training-grid-switch"
+          compact
+          :model-value="gridSize"
+          @change="switchGridSize"
+        />
+        <div class="training-mode-pills">
+          <button
+            type="button"
+            class="mode-pill-btn"
+            :class="{ active: mode === 'naked' }"
+            @click="switchMode('naked')"
+          >
+            🔍 唯余专项
+          </button>
+          <button
+            type="button"
+            class="mode-pill-btn"
+            :class="{ active: mode === 'hidden' }"
+            @click="switchMode('hidden')"
+          >
+            ⚡ 摒除专项
+          </button>
+          <button
+            type="button"
+            class="mode-pill-btn"
+            :class="{ active: mode === 'mixed' }"
+            @click="switchMode('mixed')"
+          >
+            🎯 综合实战
+          </button>
+        </div>
       </div>
     </header>
 
@@ -105,7 +113,7 @@
         <span>太棒啦！锁定正解！可查看下方复盘提示</span>
       </div>
 
-      <!-- 4x4 生动数独盘面 (绝无全屏遮挡，支持唯余三色流光与摒除激光) -->
+      <!-- 生动数独盘面 (绝无全屏遮挡，支持唯余三色流光与摒除激光) -->
       <TrainingBoard
         v-if="currentQuestion"
         :question="currentQuestion"
@@ -128,10 +136,14 @@
 
       <!-- 底部输入与操作区 -->
       <div class="training-action-area">
-        <!-- 大号触控虚拟键盘 (1-4 或对应符号) -->
-        <div class="training-keypad">
+        <!-- 大号触控虚拟键盘 (数字或对应符号) -->
+        <div
+          class="training-keypad"
+          :class="`grid-${gridSize}`"
+          :style="{ '--key-count': gridSize }"
+        >
           <button
-            v-for="val in [1, 2, 3, 4]"
+            v-for="val in gridSize"
             :key="val"
             type="button"
             class="training-keypad-btn"
@@ -169,6 +181,7 @@
     <!-- 技巧小百科图文弹窗 -->
     <TrainingTutorialModal
       :is-open="isTutorialOpen"
+      :grid-size="gridSize"
       @close="isTutorialOpen = false"
     />
   </div>
@@ -176,9 +189,10 @@
 
 <script setup lang="ts">
 import { computed, onMounted } from "vue";
-import type { SymbolType } from "../../types/sudoku";
+import type { GridSize, SymbolType } from "../../types/sudoku";
 import { SYMBOL_SETS } from "../../core/symbols";
 import { useTraining } from "../../composables/useTraining";
+import GridSizeSwitch from "../common/GridSizeSwitch.vue";
 import TrainingBoard from "./TrainingBoard.vue";
 import TrainingHintCard from "./TrainingHintCard.vue";
 import TrainingTutorialModal from "./TrainingTutorialModal.vue";
@@ -186,9 +200,11 @@ import TrainingTutorialModal from "./TrainingTutorialModal.vue";
 const props = withDefaults(
   defineProps<{
     initialSymbolType?: SymbolType;
+    initialGridSize?: GridSize;
   }>(),
   {
     initialSymbolType: "numbers",
+    initialGridSize: 4,
   }
 );
 
@@ -199,6 +215,7 @@ const emit = defineEmits<{
 const {
   mode,
   symbolType,
+  gridSize,
   currentQuestion,
   hintLevel,
   userSelectedVal,
@@ -210,8 +227,9 @@ const {
   requestHint,
   submitAnswer,
   switchMode,
+  switchGridSize,
   switchSymbolType,
-} = useTraining(props.initialSymbolType);
+} = useTraining(props.initialSymbolType, props.initialGridSize);
 
 const availableSymbols: Array<{ key: SymbolType; label: string; icon: string }> = [
   { key: "numbers", label: "经典数字", icon: "123" },

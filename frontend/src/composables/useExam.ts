@@ -107,8 +107,8 @@ export function useExam() {
       const { id, puzzle, solution } = item;
       let puzzleAllCorrect = true;
 
-      for (let r = 0; r < 4; r++) {
-        for (let c = 0; c < 4; c++) {
+      for (let r = 0; r < puzzle.length; r++) {
+        for (let c = 0; c < puzzle.length; c++) {
           if (puzzle[r][c] === 0) {
             const key = `${id}_${r}_${c}`;
             const userVal = userAnswers.value[key];

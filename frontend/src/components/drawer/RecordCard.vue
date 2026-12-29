@@ -9,6 +9,7 @@
 
       <div class="record-info">
         <div class="record-title">
+          <span class="grid-tag" :class="`grid-${gridSpec.size}`">{{ gridSpec.shortName }}</span>
           <span class="record-name">{{ difficultyText }}</span>
           <span class="cloud-tag">☁️ 云端已同步</span>
         </div>
@@ -76,6 +77,7 @@
 import { computed } from "vue";
 import type { ExamRecordEntity } from "../../types/record";
 import { getDifficultyDisplayLabel } from "../../core/difficulty";
+import { getGridSpec } from "../../core/grid";
 
 const props = defineProps<{
   record: ExamRecordEntity;
@@ -109,6 +111,8 @@ const totalPuzzles = computed(
 const difficultyText = computed(() => {
   return getDifficultyDisplayLabel(props.record.difficulty);
 });
+
+const gridSpec = computed(() => getGridSpec(props.record.grid_size));
 
 const formattedDuration = computed(() => {
   const sec = props.record.time_spent ?? props.record.timeSpent ?? 0;

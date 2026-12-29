@@ -18,13 +18,13 @@
       {{ currentHintDescription }}
     </div>
 
-    <!-- 唯余法：四小天王收集池 (数字/水果/动物盘点) -->
+    <!-- 唯余法：伙伴收集池 (数字/水果/动物盘点) -->
     <div
       v-if="question.technique === 'naked_single' && (hintLevel >= 1 || isCorrect)"
       class="naked-chips-pool"
     >
       <div
-        v-for="digit in [1, 2, 3, 4]"
+        v-for="digit in size"
         :key="`chip-${digit}`"
         class="naked-chip"
         :class="{
@@ -59,7 +59,7 @@
           :class="isCellBlocked(cell.r, cell.c) ? 'chip-blocked' : 'chip-safe'"
         >
           <span>房间 ({{ cell.r + 1 }}, {{ cell.c + 1 }}):</span>
-          <span>{{ isCellBlocked(cell.r, cell.c) ? '🚫 激光封锁' : '✨ 唯一安全房' }}</span>
+          <span>{{ isCellBlocked(cell.r, cell.c) ? (size === 6 ? '🚫' : '🚫 激光封锁') : '✨ 唯一安全房' }}</span>
         </div>
       </template>
     </div>
@@ -69,7 +69,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { TrainingQuestion } from "../../types/training";
-import { getBlockIndex } from "../../core/training";
+import { getBlockIndex, gridSizeOf } from "../../core/grid";
 
 const props = withDefaults(
   defineProps<{
@@ -82,6 +82,8 @@ const props = withDefaults(
     isCorrect: false,
   }
 );
+
+const size = computed(() => gridSizeOf(props.question));
 
 const cardLevelClass = computed<string>(() => {
   if (props.isCorrect) return "level-3";
@@ -108,11 +110,11 @@ const currentHintDescription = computed<string>(() => {
   const targetSym = props.symbolMap[props.question.targetValue];
   const tr = props.question.targetCell.r + 1;
   const tc = props.question.targetCell.c + 1;
-  const tb = getBlockIndex(props.question.targetCell.r, props.question.targetCell.c) + 1;
+  const tb = getBlockIndex(props.question.targetCell.r, props.question.targetCell.c, size.value) + 1;
 
   if (props.isCorrect) {
     if (props.question.technique === "naked_single") {
-      return `复盘点拨：看盘面！🔵 第 ${tr} 排、🟣 第 ${tc} 列和 🟠 第 ${tb} 宫的三色彩色滚动流光交汇在此。同行同列同宫已经凑齐了其余 3 种伙伴，所以这里只能是【${targetSym}】！`;
+      return `复盘点拨：看盘面！🔵 第 ${tr} 排、🟣 第 ${tc} 列和 🟠 第 ${tb} 宫的三色彩色滚动流光交汇在此。同行同列同宫已经凑齐了其余 ${size.value - 1} 种伙伴，所以这里只能是【${targetSym}】！`;
     } else {
       return `复盘点拨：看盘面！外部已有相同数字发射红色激光封锁了其他房间，小城堡里只有这个安全房间没有被射中，所以【${targetSym}】必须住进这里！`;
     }
@@ -120,7 +122,7 @@ const currentHintDescription = computed<string>(() => {
 
   if (props.hintLevel === 0) {
     return props.question.technique === "naked_single"
-      ? "观察黄色闪烁的小格子，看它的行、列和同一个宫内，其余 3 个伙伴是不是都已经到齐了？"
+      ? `观察黄色闪烁的小格子，看它的行、列和同一个宫内，其余 ${size.value - 1} 个伙伴是不是都已经到齐了？`
       : "观察提示区域所在的小城堡与外部排除情况，想想这里应该填什么？需要帮助可以点击【魔法提示】哦~";
   }
   const step = props.question.hints.find((h) => h.level === props.hintLevel);

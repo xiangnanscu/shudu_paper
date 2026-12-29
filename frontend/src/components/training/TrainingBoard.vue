@@ -3,7 +3,11 @@
     class="training-board-wrapper"
     :class="{ 'shake-anim': isWrongShake }"
   >
-    <div class="training-board-grid">
+    <div
+      class="training-board-grid"
+      :class="`grid-${size}`"
+      :style="{ '--grid-n': size }"
+    >
       <!-- ==============================================================
            唯余法：排、列、宫三色动态滚动虚线框图层 (Marching Ants SVG)
            ============================================================== -->
@@ -17,29 +21,29 @@
         <rect
           class="marching-rect marching-row"
           x="0.6"
-          :y="question.targetCell.r * 25 + 0.6"
+          :y="question.targetCell.r * cellPct + 0.6"
           width="98.8"
-          height="23.8"
+          :height="cellPct - 1.2"
           rx="2.5"
         />
 
         <!-- 2. 列：紫色滚动虚线框 -->
         <rect
           class="marching-rect marching-col"
-          :x="question.targetCell.c * 25 + 0.6"
+          :x="question.targetCell.c * cellPct + 0.6"
           y="0.6"
-          width="23.8"
+          :width="cellPct - 1.2"
           height="98.8"
           rx="2.5"
         />
 
-        <!-- 3. 小宫格 (2x2 宫)：金橙色滚动虚线框 -->
+        <!-- 3. 小宫格：金橙色滚动虚线框 -->
         <rect
           class="marching-rect marching-block"
-          :x="(targetBlockIndex % 2) * 50 + 0.6"
-          :y="Math.floor(targetBlockIndex / 2) * 50 + 0.6"
-          width="48.8"
-          height="48.8"
+          :x="targetBlockOrigin.c * cellPct + 0.6"
+          :y="targetBlockOrigin.r * cellPct + 0.6"
+          :width="gridSpec.boxCols * cellPct - 1.2"
+          :height="gridSpec.boxRows * cellPct - 1.2"
           rx="3.5"
         />
       </svg>
@@ -54,7 +58,7 @@
             v-if="laser.direction === 'row'"
             class="laser-beam-overlay beam-row"
             :style="{
-              top: `calc(${laser.lineIndex * 25}% + 12.5% - 2.5px)`,
+              top: `calc(${(laser.lineIndex + 0.5) * cellPct}% - 2.5px)`,
               left: '0%',
               width: '100%',
             }"
@@ -64,7 +68,7 @@
             v-else
             class="laser-beam-overlay beam-col"
             :style="{
-              left: `calc(${laser.lineIndex * 25}% + 12.5% - 2.5px)`,
+              left: `calc(${(laser.lineIndex + 0.5) * cellPct}% - 2.5px)`,
               top: '0%',
               height: '100%',
             }"
@@ -72,14 +76,14 @@
         </template>
       </template>
 
-      <!-- 4x4 格子渲染 -->
-      <template v-for="r in 4" :key="`r-${r}`">
-        <template v-for="c in 4" :key="`c-${c}`">
+      <!-- 格子渲染 -->
+      <template v-for="r in size" :key="`r-${r}`">
+        <template v-for="c in size" :key="`c-${c}`">
           <div
             class="t-cell"
             :class="[
-              c === 2 ? 'border-col-2' : '',
-              r === 2 ? 'border-row-2' : '',
+              isBoxRight(c - 1, size) ? 'border-box-right' : '',
+              isBoxBottom(r - 1, size) ? 'border-box-bottom' : '',
               isClue(r - 1, c - 1) ? 'is-clue' : 'is-empty',
               isTargetCell(r - 1, c - 1) ? 'is-target' : '',
               isCastleUnit(r - 1, c - 1) ? 'is-castle-unit' : '',
@@ -127,7 +131,14 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { TrainingQuestion } from "../../types/training";
-import { getBlockIndex } from "../../core/training";
+import {
+  getBlockCells,
+  getBlockIndex,
+  getGridSpec,
+  gridSizeOf,
+  isBoxBottom,
+  isBoxRight,
+} from "../../core/grid";
 
 const props = defineProps<{
   question: TrainingQuestion;
@@ -142,8 +153,22 @@ const emit = defineEmits<{
   (e: "selectTarget"): void;
 }>();
 
+const size = computed(() => gridSizeOf(props.question));
+const gridSpec = computed(() => getGridSpec(size.value));
+const cellPct = computed(() => 100 / size.value); // 单格占盘面的百分比
+
 const targetBlockIndex = computed<number>(() => {
-  return getBlockIndex(props.question.targetCell.r, props.question.targetCell.c);
+  return getBlockIndex(
+    props.question.targetCell.r,
+    props.question.targetCell.c,
+    size.value
+  );
+});
+
+// 目标宫左上角坐标
+const targetBlockOrigin = computed(() => {
+  const [r, c] = getBlockCells(targetBlockIndex.value, size.value)[0];
+  return { r, c };
 });
 
 // 是否是已知线索
@@ -159,13 +184,13 @@ function isTargetCell(r: number, c: number): boolean {
   );
 }
 
-// 摒除法：是否属于目标 2x2 宫城堡
+// 摒除法：是否属于目标宫城堡
 function isCastleUnit(r: number, c: number): boolean {
   if (props.question.technique !== "hidden_single" || (props.hintLevel < 1 && !props.isCorrect)) {
     return false;
   }
   const targetBlock = props.question.hiddenDetails?.unitIndex;
-  return getBlockIndex(r, c) === targetBlock;
+  return getBlockIndex(r, c, size.value) === targetBlock;
 }
 
 // 摒除法：是否是被激光封锁的空格

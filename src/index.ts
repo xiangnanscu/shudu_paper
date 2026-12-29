@@ -106,7 +106,11 @@ export default {
               id, client_uuid, student_name, student_class, score,
               time_spent, total_puzzles, correct_puzzles, total_holes,
               correct_holes, difficulty, symbol_type, pages_count,
-              rows_per_page, created_at
+              rows_per_page, created_at,
+              CASE WHEN json_valid(detail_json)
+                THEN COALESCE(json_array_length(detail_json, '$.puzzles[0].puzzle'), 4)
+                ELSE 4
+              END as grid_size
             FROM exam_records
             WHERE client_uuid = ?
             ORDER BY created_at DESC

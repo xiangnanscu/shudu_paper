@@ -7,7 +7,7 @@
     @click.stop
   >
     <button
-      v-for="val in [1, 2, 3, 4]"
+      v-for="val in digitCount"
       :key="val"
       type="button"
       class="keypad-btn"
@@ -40,6 +40,7 @@ const props = defineProps<{
   popoverTop: number;
   arrowLeft: number;
   hasUserVal: boolean;
+  digitCount: number;
   symbolMap: Record<number, string>;
 }>();
 

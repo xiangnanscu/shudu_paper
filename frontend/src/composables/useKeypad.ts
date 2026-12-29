@@ -15,7 +15,8 @@ export function useKeypad() {
     puzzleId: number,
     r: number,
     c: number,
-    currentValExists: boolean
+    currentValExists: boolean,
+    digitCount: number
   ) {
     activeCell.value = {
       puzzleId,
@@ -34,7 +35,9 @@ export function useKeypad() {
     const boardRect = boardElem ? boardElem.getBoundingClientRect() : cellRect;
     const cardRect = cardElem ? cardElem.getBoundingClientRect() : boardRect;
 
-    const popoverWidth = currentValExists ? 256 : 210;
+    // 每个按键 44px、间距 6px、左右内边距共 12px（与 keypad.css 保持一致）
+    const buttonCount = digitCount + (currentValExists ? 1 : 0);
+    const popoverWidth = buttonCount * 50 + 6;
     const popoverHeight = 56;
     const gap = 8;
 

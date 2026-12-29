@@ -38,11 +38,12 @@
 
     <div
       class="sudoku-board"
-      :style="{ width: boardSize, height: boardSize }"
+      :style="{ width: boardSize, height: boardSize, '--grid-n': size }"
     >
-      <template v-for="r in 4" :key="r">
-        <template v-for="c in 4" :key="c">
+      <template v-for="r in size" :key="r">
+        <template v-for="c in size" :key="c">
           <SudokuCell
+            :class="cellBorderClasses(r - 1, c - 1, size)"
             :puzzle-id="puzzle.id"
             :row="r - 1"
             :col="c - 1"
@@ -102,6 +103,7 @@
 import { computed } from "vue";
 import type { SudokuPuzzle } from "../../types/sudoku";
 import type { ExamStatus, UserAnswers, ActiveCell } from "../../types/exam";
+import { cellBorderClasses, gridSizeOf } from "../../core/grid";
 import SudokuCell from "./SudokuCell.vue";
 
 const props = withDefaults(
@@ -136,11 +138,13 @@ const emit = defineEmits<{
   ): void;
 }>();
 
+const size = computed(() => gridSizeOf(props.puzzle));
+
 const isAllCorrect = computed(() => {
   if (props.isAnswerSheet || props.examStatus !== "submitted") return false;
   let hasHoles = false;
-  for (let r = 0; r < 4; r++) {
-    for (let c = 0; c < 4; c++) {
+  for (let r = 0; r < size.value; r++) {
+    for (let c = 0; c < size.value; c++) {
       if (props.puzzle.puzzle[r][c] === 0) {
         hasHoles = true;
         const key = `${props.puzzle.id}_${r}_${c}`;
@@ -157,8 +161,8 @@ const isAllCorrect = computed(() => {
 
 const isWrong = computed(() => {
   if (props.isAnswerSheet || props.examStatus !== "submitted") return false;
-  for (let r = 0; r < 4; r++) {
-    for (let c = 0; c < 4; c++) {
+  for (let r = 0; r < size.value; r++) {
+    for (let c = 0; c < size.value; c++) {
       if (props.puzzle.puzzle[r][c] === 0) {
         const key = `${props.puzzle.id}_${r}_${c}`;
         const uVal = props.userAnswers[key];
@@ -184,11 +188,10 @@ const cardClasses = computed(() => {
   };
 });
 
-// 每道题为 4x4 四宫格，单个数字宫格高度为 boardSize / 4
-// 1.5 倍数字宫格高度 = 1.5 * (boardSize / 4) = boardSize * 0.375
+// 单个数字宫格高度为 boardSize / size，预留 1.5 倍高度
 const bottomSpacerHeight = computed(() => {
   const sizeNum = parseFloat(props.boardSize);
   if (isNaN(sizeNum) || sizeNum <= 0) return "0px";
-  return `${sizeNum * 0.375}px`;
+  return `${(sizeNum / size.value) * 1.5}px`;
 });
 </script>

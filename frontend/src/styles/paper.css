@@ -220,10 +220,10 @@
   }
 }
 
-/* 核心网格布局：严格一行放 3 个数独宫格，上下两端对齐，多余空白平均填充到中间行 */
+/* 核心网格布局：每行题数由宫格规格决定 (四宫格 3 题，六宫格 2 题)，上下两端对齐，多余空白平均填充到中间行 */
 .paper-grid-container {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(var(--puzzles-per-row, 3), 1fr);
   flex: 1;
   align-content: space-between;
   row-gap: 10px;
@@ -387,11 +387,11 @@
     color: #333333 !important;
   }
 
-  .sudoku-cell:nth-child(2n) {
+  .sudoku-cell.box-right {
     border-right-color: #000000 !important;
   }
 
-  .sudoku-cell:nth-child(n + 5):nth-child(-n + 8) {
+  .sudoku-cell.box-bottom {
     border-bottom-color: #000000 !important;
   }
 

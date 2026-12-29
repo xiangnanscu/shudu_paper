@@ -11,10 +11,11 @@
       :exam-result="examResult"
     />
 
-    <!-- 3列网格题区 -->
+    <!-- 网格题区 (每行题数由宫格规格决定) -->
     <div
       class="paper-grid-container"
       :class="`rows-${config.rowsPerPage}`"
+      :style="{ '--puzzles-per-row': getGridSpec(config.gridSize).puzzlesPerRow }"
     >
       <SudokuCard
         v-for="puzzle in puzzles"
@@ -37,6 +38,7 @@
     <PaperFooter
       :current-page="currentPageNumber"
       :total-sheets="totalSheets"
+      :grid-name="getGridSpec(config.gridSize).name"
     />
   </div>
 </template>
@@ -45,6 +47,7 @@
 import type { SudokuPuzzle } from "../../types/sudoku";
 import type { ExamStatus, UserAnswers, ActiveCell, ExamResult } from "../../types/exam";
 import type { PaperConfig } from "../../types/config";
+import { getGridSpec } from "../../core/grid";
 import PaperHeader from "./PaperHeader.vue";
 import PaperFooter from "./PaperFooter.vue";
 import SudokuCard from "./SudokuCard.vue";

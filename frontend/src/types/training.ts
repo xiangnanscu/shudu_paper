@@ -1,4 +1,4 @@
-import type { Grid4x4, SymbolType } from "./sudoku";
+import type { Grid, SymbolType } from "./sudoku";
 
 /**
  * 训练技巧分类
@@ -32,7 +32,7 @@ export interface LaserBeam {
   sourceC: number;
   val: number;
   direction: "row" | "col"; // 激光发射方向
-  lineIndex: number; // 所在行或列号 (0-3)
+  lineIndex: number; // 所在行或列号 (从 0 起)
   blockedCells: Array<{ r: number; c: number }>; // 在目标区域内被该激光切中阻挡的空格
 }
 
@@ -42,10 +42,10 @@ export interface LaserBeam {
 export interface TrainingQuestion {
   id: string;
   technique: TrainingTechnique;
-  puzzle: Grid4x4; // 题目盘面 (0 表示待填空格)
-  solution: Grid4x4; // 完整终盘解
+  puzzle: Grid; // 题目盘面 (0 表示待填空格)
+  solution: Grid; // 完整终盘解
   targetCell: { r: number; c: number }; // 关键目标格
-  targetValue: number; // 目标格正确数字 (1-4)
+  targetValue: number; // 目标格正确数字 (1..size)
 
   // 唯余法专有分析数据
   nakedDetails?: {
@@ -58,8 +58,8 @@ export interface TrainingQuestion {
 
   // 摒除法专有分析数据
   hiddenDetails?: {
-    unitType: "block" | "row" | "col"; // 目标区域类型 (最形象生动的是 2x2 宫)
-    unitIndex: number; // 目标区域索引 (0-3)
+    unitType: "block" | "row" | "col"; // 目标区域类型 (最形象生动的是宫)
+    unitIndex: number; // 目标区域索引 (从 0 起)
     targetDigit: number; // 正在寻找安家位置的数字
     laserBeams: LaserBeam[]; // 外部发射过来的摒除激光束
     emptyCellsInUnit: Array<{ r: number; c: number }>; // 目标区域内原本所有的空格

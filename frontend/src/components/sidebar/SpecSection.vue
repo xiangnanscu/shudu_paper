@@ -18,6 +18,13 @@
       规格
     </div>
 
+    <div class="form-group">
+      <GridSizeSwitch
+        :model-value="config.gridSize"
+        @change="(size) => emit('changeGridSize', size)"
+      />
+    </div>
+
     <div class="form-row">
       <div class="form-group">
         <label for="pagesCount">📄 页数</label>
@@ -43,10 +50,13 @@
           class="form-select"
           @change="emit('changeStructure')"
         >
-          <option :value="2">2 行 (6题)</option>
-          <option :value="3">3 行 (9题)</option>
-          <option :value="4">4 行 (12题)</option>
-          <option :value="5">5 行 (15题)</option>
+          <option
+            v-for="rows in gridSpec.rowOptions"
+            :key="rows"
+            :value="rows"
+          >
+            {{ rows }} 行 ({{ rows * gridSpec.puzzlesPerRow }}题)
+          </option>
         </select>
       </div>
     </div>
@@ -92,11 +102,13 @@
         v-model="config.symbolType"
         class="form-select"
       >
-        <option value="numbers">1 2 3 4</option>
-        <option value="letters">A B C D</option>
-        <option value="shapes">● ▲ ■ ★</option>
-        <option value="fruits">🍎 🍌 🍇 🍓</option>
-        <option value="animals">🐱 🐶 🐰 🐼</option>
+        <option
+          v-for="(symbols, type) in SYMBOL_SETS"
+          :key="type"
+          :value="type"
+        >
+          {{ digitsOf(config.gridSize).map((d) => symbols[d]).join(" ") }}
+        </option>
       </select>
     </div>
   </div>
@@ -105,8 +117,11 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { PaperConfig } from "../../types/config";
-import type { TierDivision } from "../../types/sudoku";
+import type { GridSize, TierDivision } from "../../types/sudoku";
 import { getDifficultyOptions } from "../../core/difficulty";
+import { digitsOf, getGridSpec } from "../../core/grid";
+import { SYMBOL_SETS } from "../../core/symbols";
+import GridSizeSwitch from "../common/GridSizeSwitch.vue";
 
 const props = defineProps<{
   config: PaperConfig;
@@ -114,7 +129,10 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: "changeStructure"): void;
+  (e: "changeGridSize", size: GridSize): void;
 }>();
+
+const gridSpec = computed(() => getGridSpec(props.config.gridSize));
 
 const difficultyOptions = computed(() => {
   return getDifficultyOptions(props.config.tierDivision || 6);

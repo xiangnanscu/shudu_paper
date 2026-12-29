@@ -39,11 +39,11 @@
   white-space: nowrap;
 }
 
-/* 4x4 数独盘面 */
+/* 数独盘面：--grid-n 由组件按宫格规格传入 (4 或 6) */
 .sudoku-board {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  grid-template-rows: repeat(4, 1fr);
+  grid-template-columns: repeat(var(--grid-n, 4), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--grid-n, 4), minmax(0, 1fr));
   border: 2.2px solid var(--grid-border-heavy);
   background-color: #ffffff;
   box-sizing: border-box;
@@ -65,20 +65,20 @@
   touch-action: manipulation;
 }
 
-/* 4宫格核心分界粗线 (2x2宫) */
-.sudoku-cell:nth-child(2n) {
+/* 宫分界粗线与盘面外缘 */
+.sudoku-cell.box-right {
   border-right: 2.2px solid var(--grid-border-heavy);
 }
 
-.sudoku-cell:nth-child(4n) {
+.sudoku-cell.edge-right {
   border-right: none;
 }
 
-.sudoku-cell:nth-child(n + 5):nth-child(-n + 8) {
+.sudoku-cell.box-bottom {
   border-bottom: 2.2px solid var(--grid-border-heavy);
 }
 
-.sudoku-cell:nth-child(n + 13) {
+.sudoku-cell.edge-bottom {
   border-bottom: none;
 }
 

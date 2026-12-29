@@ -2,6 +2,7 @@ import { ref, computed } from "vue";
 import type { ExamRecordEntity, ExamRecordDetail, ExamStats } from "../types/record";
 import type { ExamResult } from "../types/exam";
 import { getClientUuid } from "../core/client-uuid";
+import { gridSizeOf } from "../core/grid";
 
 const OFFLINE_QUEUE_KEY = "shudu_offline_records_queue";
 const CACHED_RECORDS_KEY = "shudu_cached_records";
@@ -229,6 +230,7 @@ export function useCloudRecords() {
         difficulty: result.difficulty,
         pages_count: result.pagesCount,
         rows_per_page: result.rowsPerPage,
+        grid_size: gridSizeOf(result.detailJson?.puzzles[0]),
         detail_json: typeof payload.detailJson === "string"
           ? payload.detailJson
           : JSON.stringify(payload.detailJson || {}),

@@ -57,6 +57,7 @@
         <SpecSection
           :config="config"
           @change-structure="emit('changeStructure')"
+          @change-grid-size="(size) => emit('changeGridSize', size)"
         />
 
         <!-- 卷头 -->
@@ -140,6 +141,7 @@
 
 <script setup lang="ts">
 import type { PaperConfig } from "../../types/config";
+import type { GridSize } from "../../types/sudoku";
 import SpecSection from "./SpecSection.vue";
 import LayoutSection from "./LayoutSection.vue";
 import AnswerSection from "./AnswerSection.vue";
@@ -158,5 +160,6 @@ const emit = defineEmits<{
   (e: "print"): void;
   (e: "regenerate"): void;
   (e: "changeStructure"): void;
+  (e: "changeGridSize", size: GridSize): void;
 }>();
 </script>

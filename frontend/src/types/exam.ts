@@ -2,7 +2,7 @@ import type { SudokuPuzzle } from "./sudoku";
 
 export type ExamStatus = "ready" | "doing" | "submitted";
 
-// key: `${puzzleId}_${r}_${c}` -> 1..4
+// key: `${puzzleId}_${r}_${c}` -> 1..size
 export type UserAnswers = Record<string, number>;
 
 /**
@@ -11,9 +11,9 @@ export type UserAnswers = Record<string, number>;
 export interface AnswerStep {
   step: number;        // 步骤递增序号（1, 2, 3...）
   puzzleId: number;    // 题目 ID
-  r: number;           // 宫格行索引（0-3）
-  c: number;           // 宫格列索引（0-3）
-  val: number;         // 填入的数值（1-4，0 表示清空）
+  r: number;           // 宫格行索引（从 0 起）
+  c: number;           // 宫格列索引（从 0 起）
+  val: number;         // 填入的数值（1..size，0 表示清空）
   prevVal: number;     // 填入前的数值（0 表示此前空格为空）
   timeOffset: number;  // 相对开始答题的累计秒数（如 15 表示第 15 秒填入）
   timestamp: number;   // 绝对时间戳

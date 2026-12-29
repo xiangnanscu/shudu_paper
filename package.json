@@ -9,6 +9,7 @@
     "dev:worker": "wrangler dev",
     "generate-icons": "node scripts/generate-icons.js",
     "generate-classes": "node scripts/generate-classes.js",
+    "generate-classes-6x6": "node scripts/generate-classes-6x6.js",
     "build:frontend": "node scripts/generate-icons.js && vite build --config frontend/vite.config.ts",
     "build": "npm run build:frontend",
     "deploy": "npm run build && wrangler deploy"
